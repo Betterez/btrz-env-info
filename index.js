@@ -87,9 +87,52 @@ async function isEC2() {
   });
 };
 
-async function fetchDataForURL(url) {
+async function fetchIMDSv2Token() {
+  return new Promise((resolve) => {
+    const options = {
+      hostname: '169.254.169.254',
+      path: '/latest/api/token',
+      method: 'PUT',
+      headers: {
+        'X-aws-ec2-metadata-token-ttl-seconds': '21600'
+      }
+    };
+
+    const req = http.request(options, function (res) {
+      res.setEncoding('utf8');
+      let result = '';
+      res.on('data', (chunk) => result += chunk);
+      res.on('end', () => {
+        if (res.statusCode === 200) {
+          resolve(result);
+        } else {
+          console.error(`[IMDSv2] Error fetching token, status: ${res.statusCode}`);
+          resolve(null);
+        }
+      });
+    });
+
+    req.setTimeout(2500, () => {
+      console.error('[IMDSv2] Token fetch timeout.');
+      req.destroy();
+      resolve(null);
+    });
+
+    req.on('error', (e) => {
+      console.error(`[IMDSv2] Token fetch error: ${e.message}`);
+      resolve(null);
+    });
+
+    req.end();
+  });
+}
+
+async function fetchDataForURL(url, token) {
   return new Promise((resolve, reject) => {
-    const req = http.get(url, function (res) {
+    const options = new URL(url);
+    const reqOptions = token ? { headers: { 'X-aws-ec2-metadata-token': token } } : {};
+
+    const req = http.get(Object.assign(options, reqOptions), function (res) {
       res.setEncoding("utf8");
       let result = "";
       res.on("data", function (chunk) {
@@ -120,8 +163,9 @@ async function fetchDataForURL(url) {
 };
 
 async function getMetadataForInstance(type, args) {
+  const token = await fetchIMDSv2Token();
   const url = `${BASE_URL}meta-data/${type}`
-  return fetchDataForURL(url);
+  return fetchDataForURL(url, token);
 }
 
 async function getEc2(timeoutMs = DEFAULT_EC2_QUERY_TIMEOUT_MS) {

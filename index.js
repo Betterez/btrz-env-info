@@ -129,10 +129,13 @@ async function fetchIMDSv2Token() {
 
 async function fetchDataForURL(url, token) {
   return new Promise((resolve, reject) => {
-    const options = new URL(url);
-    const reqOptions = token ? { headers: { 'X-aws-ec2-metadata-token': token } } : {};
-
-    const req = http.get(Object.assign(options, reqOptions), function (res) {
+    const parsedUrl = new URL(url);
+    const options = {
+      hostname: parsedUrl.hostname,
+      path: parsedUrl.pathname,
+      headers: token ? { 'X-aws-ec2-metadata-token': token } : {}
+    };
+    const req = http.get(options, function (res) {
       res.setEncoding("utf8");
       let result = "";
       res.on("data", function (chunk) {

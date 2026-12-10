@@ -31,12 +31,21 @@ async function _command(cmd) {
 }
 
 async function short() {
+  if (process.env.COMMIT_HASH) {
+    return process.env.COMMIT_HASH.slice(0, 7);
+  }
   return _command("git rev-parse --short HEAD");
 }
 async function long() {
+  if (process.env.COMMIT_HASH) {
+    return process.env.COMMIT_HASH;
+  }
   return _command("git rev-parse HEAD");
 }
 async function branch() {
+  if (process.env.COMMIT_HASH) {
+    return process.env.NODE_ENV ? process.env.NODE_ENV : "null";
+  }
   return _command("git rev-parse --abbrev-ref HEAD");
 }
 
